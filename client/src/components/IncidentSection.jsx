@@ -1,0 +1,220 @@
+import { useState, useEffect } from 'react';
+import {
+  PlusCircle,
+  Save,
+  X,
+  Edit3,
+  Trash2,
+  Bot,
+} from 'lucide-react';
+
+export default function IncidentSection({
+  incidents,
+  isAdmin,
+  onSaveIncident,
+  onStatusChange,
+  onDeleteIncident,
+}) {
+  const [editing, setEditing] = useState(null);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [severity, setSeverity] = useState('HIGH');
+  const [status, setStatus] = useState('OPEN');
+  const [assignee, setAssignee] = useState('');
+  const [filter, setFilter] = useState('ALL');
+
+  useEffect(() => {
+    if (editing) {
+      setTitle(editing.title);
+      setDescription(editing.description);
+      setSeverity(editing.severity);
+      setStatus(editing.status);
+      setAssignee(editing.assignee === 'Unassigned' ? '' : editing.assignee);
+    } else {
+      reset();
+    }
+  }, [editing]);
+
+  const reset = () => {
+    setTitle('');
+    setDescription('');
+    setSeverity('HIGH');
+    setStatus('OPEN');
+    setAssignee('');
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (!title.trim() || !description.trim()) return;
+    await onSaveIncident(
+      {
+        title,
+        description,
+        severity,
+        status,
+        assignee: assignee.trim() || 'Unassigned',
+      },
+      editing?._id
+    );
+    setEditing(null);
+    reset();
+  };
+
+  const visibleIncidents =
+    filter === 'ALL'
+      ? incidents
+      : incidents.filter((inc) => inc.status === filter);
+
+  return (
+    <section className="glass-panel section-block">
+      <div className="section-header">
+        <div>
+          <h2>2. Incident & Issue CRUD Board</h2>
+          <p className="subtext">
+            Auto-populated when an API terminates, or manually reported by users. Admins control lifecycle states.
+          </p>
+        </div>
+
+        <div className="filter-tabs">
+          {['ALL', 'OPEN', 'IN_PROGRESS', 'RESOLVED'].map((tab) => (
+            <button
+              key={tab}
+              className={`tab-btn ${filter === tab ? 'active' : ''}`}
+              onClick={() => setFilter(tab)}
+            >
+              {tab.replace('_', ' ')}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Create / Update Form */}
+      <form className="crud-form" onSubmit={handleSubmit}>
+        <div className="crud-row">
+          <input
+            type="text"
+            placeholder="Incident Title (e.g., Auth Service 503 Timeout)"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+          />
+          <select value={severity} onChange={(e) => setSeverity(e.target.value)}>
+            <option value="LOW">LOW</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="HIGH">HIGH</option>
+            <option value="CRITICAL">CRITICAL</option>
+          </select>
+          {isAdmin && (
+            <select value={status} onChange={(e) => setStatus(e.target.value)}>
+              <option value="OPEN">OPEN</option>
+              <option value="IN_PROGRESS">IN PROGRESS</option>
+              <option value="RESOLVED">RESOLVED</option>
+            </select>
+          )}
+          <input
+            type="text"
+            placeholder="Assignee (e.g., Harshith)"
+            value={assignee}
+            onChange={(e) => setAssignee(e.target.value)}
+          />
+        </div>
+
+        <div className="crud-row">
+          <input
+            type="text"
+            className="flex-grow"
+            placeholder="Root cause / error details..."
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            required
+          />
+          <button type="submit" className="btn-purple">
+            {editing ? <Save size={16} /> : <PlusCircle size={16} />}
+            {editing ? 'Update Ticket' : 'Report Issue'}
+          </button>
+          {editing && (
+            <button
+              type="button"
+              className="btn-sm btn-del"
+              onClick={() => setEditing(null)}
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+      </form>
+
+      {/* Incident Cards */}
+      <div className="incidents-grid">
+        {visibleIncidents.length === 0 ? (
+          <p className="empty-text">No incidents found in this view.</p>
+        ) : (
+          visibleIncidents.map((inc) => (
+            <div
+              key={inc._id}
+              className={`incident-card sev-border-${inc.severity.toLowerCase()}`}
+            >
+              <div className="inc-top">
+                <div className="badges">
+                  <span className={`sev-tag sev-${inc.severity.toLowerCase()}`}>
+                    {inc.severity}
+                  </span>
+                  {inc.autoGenerated && (
+                    <span className="auto-tag">
+                      <Bot size={12} /> Auto-Detected
+                    </span>
+                  )}
+                </div>
+
+                {isAdmin ? (
+                  <select
+                    className={`status-dropdown st-${inc.status.toLowerCase()}`}
+                    value={inc.status}
+                    onChange={(e) => onStatusChange(inc._id, e.target.value)}
+                  >
+                    <option value="OPEN">OPEN</option>
+                    <option value="IN_PROGRESS">IN PROGRESS</option>
+                    <option value="RESOLVED">RESOLVED</option>
+                  </select>
+                ) : (
+                  <span className={`status-readonly st-${inc.status.toLowerCase()}`}>
+                    {inc.status.replace('_', ' ')}
+                  </span>
+                )}
+              </div>
+
+              <h3>{inc.title}</h3>
+              <p className="inc-desc">{inc.description}</p>
+
+              <div className="inc-footer">
+                <span className="inc-meta">
+                  Owner: <strong>{inc.assignee}</strong> •{' '}
+                  {new Date(inc.createdAt).toLocaleTimeString()}
+                </span>
+
+                {isAdmin && (
+                  <div className="inc-actions">
+                    <button
+                      className="btn-sm"
+                      title="Edit Incident"
+                      onClick={() => setEditing(inc)}
+                    >
+                      <Edit3 size={14} />
+                    </button>
+                    <button
+                      className="btn-sm btn-del"
+                      title="Delete Incident"
+                      onClick={() => onDeleteIncident(inc._id)}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </section>
+  );
+}
